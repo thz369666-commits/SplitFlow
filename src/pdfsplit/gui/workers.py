@@ -1,15 +1,67 @@
 """Background workers: the GUI thread never runs a split itself."""
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
+from threading import Event
 
-from PySide6.QtCore import QThread, Signal
+from pypdf import PdfReader
+from PySide6.QtCore import QObject, QRunnable, QThread, QThreadPool, Signal
 
+from ..core.builder import SegmentBuilder
 from ..core.comparison import run_comparison
 from ..core.document import PdfDocument
 from ..core.errors import PdfSplitError
 from ..core.models import SplitResult
 from ..core.strategies import PdfSplitter, SplitOptions
+
+
+# Serialize only one preview at a time to bound memory use on large PDFs.
+size_pool = QThreadPool()
+size_pool.setMaxThreadCount(1)
+
+
+class SizeResults(QObject):
+    measured = Signal(object, object, object)
+
+
+class MeasureRanges(QRunnable):
+    """Use a private reader so previewing never changes the export reader's cursor."""
+
+    def __init__(self, document, ranges, cancelled: Event, results: SizeResults):
+        super().__init__()
+        self.path = document.path
+        self.data = document.reader.stream.getvalue()
+        self.ranges = ranges
+        self.cancelled = cancelled
+        self.results = results
+
+    def _check_cancelled(self, page):
+        if self.cancelled.is_set():
+            raise InterruptedError
+
+    def run(self):
+        if self.cancelled.is_set():
+            return
+        try:
+            reader = PdfReader(BytesIO(self.data), strict=False)
+            if reader.is_encrypted:
+                reader.decrypt("")
+            builder = SegmentBuilder(PdfDocument(self.path, reader, size_bytes=len(self.data)))
+        except Exception:
+            builder = None
+        for first, last in self.ranges:
+            if self.cancelled.is_set():
+                return
+            size = None
+            if builder is not None:
+                try:
+                    size = len(builder.render_range(first - 1, last, on_page=self._check_cancelled))
+                except Exception:
+                    # Size preview is optional. Export will report any actual write error.
+                    pass
+            if not self.cancelled.is_set():
+                self.results.measured.emit(self.cancelled, (first, last), size)
 
 
 class SplitWorker(QThread):

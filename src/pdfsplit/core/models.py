@@ -13,6 +13,11 @@ BYTES_PER_KB = 1024
 BYTES_PER_MB = 1024 * 1024
 
 
+def format_count(count: int, noun: str) -> str:
+    """Format an English count for nouns with a regular -s plural."""
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
 def format_bytes(num_bytes: float, decimals: int = 2) -> str:
     """Human readable size, binary units (1 KB = 1024 B)."""
     value = float(num_bytes)

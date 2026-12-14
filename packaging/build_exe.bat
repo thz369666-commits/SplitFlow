@@ -10,7 +10,9 @@ if exist ".venv\Scripts\python.exe" (
 )
 echo [1/3] Building the portable folder ...
 "%PY%" -m PyInstaller --noconfirm --onedir --windowed --name SplitFlow ^
-    --icon "packaging\app.ico" ^
+    --icon "%CD%\packaging\app.ico" ^
+    --version-file "%CD%\packaging\version_info.txt" ^
+    --collect-all pypdfium2_raw --collect-data pypdfium2 --copy-metadata pypdfium2 ^
     --paths "%CD%\src" ^
     --distpath "%CD%\dist_onedir" ^
     --workpath "%CD%\build\pyi_dir" ^

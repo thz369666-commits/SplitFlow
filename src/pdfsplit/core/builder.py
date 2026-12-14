@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 from dataclasses import dataclass
+from typing import Callable
 
 from pypdf import PdfWriter
 
@@ -37,11 +38,14 @@ class SegmentBuilder:
     def page_count(self) -> int:
         return self._document.page_count
 
-    def render_range(self, start: int, end: int) -> bytes:
+    def render_range(self, start: int, end: int, *,
+                     on_page: Callable[[int], None] | None = None) -> bytes:
         """Build one PDF containing pages ``[start, end)`` (0-based)."""
         writer = PdfWriter()
         for index in range(start, end):
             writer.add_page(self._document.reader.pages[index])
+            if on_page is not None and index + 1 < end:
+                on_page(index + 1)
         return self._serialize(writer)
 
     def _serialize(self, writer: PdfWriter) -> bytes:

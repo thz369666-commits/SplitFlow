@@ -35,10 +35,10 @@ MARKER_PATTERN = re.compile(r"PID-[0-9a-fA-F]{8}")
 class PdfDocument:
     """A validated PDF file plus the cached per page identities."""
 
-    def __init__(self, path: Path, reader: PdfReader) -> None:
+    def __init__(self, path: Path, reader: PdfReader, *, size_bytes: int | None = None) -> None:
         self.path = Path(path)
         self.reader = reader
-        self.size_bytes = self.path.stat().st_size
+        self.size_bytes = self.path.stat().st_size if size_bytes is None else size_bytes
         self.page_count = len(reader.pages)
         self._fingerprints: list[str] | None = None
         self._markers: list[str | None] | None = None

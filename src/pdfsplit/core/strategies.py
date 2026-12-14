@@ -25,12 +25,15 @@ from .models import (
     SplitResult,
     SplitStatus,
     format_bytes,
+    format_count,
 )
 from .verification import verify_parts
+from .output import part_name, write_unique
 
 STRATEGY_FIXED = "fixed"
 STRATEGY_AVERAGE = "average"
 STRATEGY_ADAPTIVE = "adaptive"
+STRATEGY_CUSTOM = "custom"
 
 ProgressCallback = Callable[[int, int], None]
 PartCallback = Callable[[OutputPart], None]
@@ -67,17 +70,20 @@ STRATEGIES: tuple[StrategySpec, ...] = (
     ),
     StrategySpec(
         key=STRATEGY_ADAPTIVE,
-        label="Adaptive greedy",
+        label="Split by size (measured)",
         tagline="Measure every candidate file",
         description=(
-            "Pages are added one at a time and the candidate PDF is really written "
-            "to memory and measured. The last candidate that fits is saved and the "
-            "remaining pages start the next file."
+            "Checks the file size after adding each page. If a page would put the file "
+            "over the limit, it starts a new file. Oversized pages are saved separately."
         ),
     ),
 )
 
 _STRATEGY_BY_KEY = {spec.key: spec for spec in STRATEGIES}
+# Manual page ranges are never a fourth participant in the algorithm comparison.
+_STRATEGY_BY_KEY[STRATEGY_CUSTOM] = StrategySpec(
+    STRATEGY_CUSTOM, "Custom split", "Page ranges", "Write one PDF per requested range."
+)
 
 
 def get_strategy(key: str) -> StrategySpec:
@@ -106,8 +112,14 @@ class SplitOptions:
     fixed_pages: int = 10
     file_prefix: str = "part"
     write_files: bool = True
+    ranges: tuple[tuple[int, int], ...] = ()  # inclusive, one-based, in output order
+    use_source_name: bool = False
 
     def validate(self, strategy_key: str | None = None) -> None:
+        if strategy_key == STRATEGY_CUSTOM:
+            if self.limit_bytes is not None or not self.ranges:
+                raise InvalidParameterError("Please specify the pages for each file.")
+            return
         if strategy_key != STRATEGY_FIXED or self.limit_bytes is not None:
             validate_limit(self.limit_bytes)
         if strategy_key in (None, STRATEGY_FIXED) and (
@@ -147,6 +159,14 @@ class PdfSplitter:
     def run(self, strategy_key: str) -> SplitResult:
         spec = get_strategy(strategy_key)
         self.options.validate(spec.key)
+        custom = spec.key == STRATEGY_CUSTOM
+        if custom:
+            if any(type(a) is not int or type(b) is not int or not 1 <= a <= b <= self.document.page_count
+                   for a, b in self.options.ranges):
+                raise InvalidParameterError("Invalid page range.")
+            self._total = sum(b - a + 1 for a, b in self.options.ranges)
+        else:
+            self._total = self.document.page_count
         output_dir = Path(self.options.output_dir)
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -155,7 +175,9 @@ class PdfSplitter:
 
         started = time.perf_counter()
         unsplittable: list[int] = []
-        if spec.key == STRATEGY_FIXED:
+        if custom:
+            parts = self._render_ranges([(a - 1, b) for a, b in self.options.ranges])
+        elif spec.key == STRATEGY_FIXED:
             parts = self._run_fixed_page()
         elif spec.key == STRATEGY_AVERAGE:
             parts = self._run_average_size()
@@ -164,13 +186,26 @@ class PdfSplitter:
         elapsed = time.perf_counter() - started
 
         verify_started = time.perf_counter()
-        method, expected_ids = self.document.page_identities()
+        if custom:
+            # Measure only the requested pages. Omissions and repetitions are intentional.
+            indices = [i for a, b in self.options.ranges for i in range(a - 1, b)]
+            unique = dict.fromkeys(indices)
+            ids = {i: self.document.page_marker(i) for i in unique}
+            method = "marker"
+            if not all(ids.values()):
+                ids = {i: self.document.page_fingerprint(i) for i in unique}
+                method = "content-hash"
+            expected_ids = [ids[i] for i in indices]
+        else:
+            method, expected_ids = self.document.page_identities()
         integrity = verify_parts(
             [p.path for p in parts if p.path is not None], method, expected_ids
         )
         verify_seconds = time.perf_counter() - verify_started
 
         status, messages = self._classify(parts, unsplittable, integrity.ok)
+        if custom and integrity.ok:
+            messages = [f"Verified {format_count(self._total, 'selected page')} in {format_count(len(parts), 'file')}."]
         return SplitResult(
             document=self.document.info,
             strategy=spec.key,
@@ -222,6 +257,8 @@ class PdfSplitter:
                     break
                 if len(candidate) <= limit:
                     draft.accept_bytes(candidate)
+                    if draft.accepted_end < self._total:
+                        self._progress(draft.accepted_end, self._total)
                 else:
                     break
 
@@ -232,6 +269,8 @@ class PdfSplitter:
                 parts.append(self._write_part(index, page, page + 1, forced))
                 unsplittable.append(page + 1)
                 page += 1
+                if page < self._total:
+                    self._progress(page, self._total)
             else:
                 parts.append(
                     self._write_part(index, page, draft.accepted_end, draft.accepted_bytes or b"")
@@ -245,10 +284,14 @@ class PdfSplitter:
     # -- shared helpers ----------------------------------------------------
     def _render_ranges(self, ranges: list[tuple[int, int]]) -> list[OutputPart]:
         parts: list[OutputPart] = []
+        processed = 0
         for index, (start, end) in enumerate(ranges):
-            data = self._builder.render_range(start, end)
+            data = self._builder.render_range(
+                start, end, on_page=lambda done: self._progress(processed + done - start, self._total)
+            )
             parts.append(self._write_part(index, start, end, data))
-            self._progress(end, self._total)
+            processed += end - start
+            self._progress(processed, self._total)
         return parts
 
     def _write_part(self, index: int, start: int, end: int, data: bytes) -> OutputPart:
@@ -260,9 +303,9 @@ class PdfSplitter:
             limit_bytes=self.options.limit_bytes,
         )
         if self.options.write_files:
-            path = self._next_path(index)
+            path = self._target_path(index)
             try:
-                path.write_bytes(data)
+                path = write_unique(path, data)
             except OSError as exc:
                 raise OutputWriteError(f"Cannot write {path.name}: {exc}") from exc
             on_disk = path.stat().st_size
@@ -275,15 +318,12 @@ class PdfSplitter:
         self._part_callback(part)
         return part
 
-    def _next_path(self, index: int) -> Path:
+    def _target_path(self, index: int) -> Path:
         prefix = safe_stem(self.options.file_prefix, "part")
         directory = Path(self.options.output_dir)
-        candidate = directory / f"{prefix}_{index + 1:02d}.pdf"
-        counter = 2
-        while candidate.exists():
-            candidate = directory / f"{prefix}_{index + 1:02d}_{counter}.pdf"
-            counter += 1
-        return candidate
+        if self.options.use_source_name or self.options.ranges:
+            return directory / part_name(self.document.path.stem, index + 1)
+        return directory / f"{prefix}_{index + 1:02d}.pdf"
 
     def _classify(
         self,
@@ -310,19 +350,20 @@ class PdfSplitter:
 
         if self.options.limit_bytes is None:
             return SplitStatus.OK, [
-                f"All pages are present in the original order across {len(parts)} file(s)."
+                f"Saved all pages in their original order in {format_count(len(parts), 'file')}."
             ]
 
         if oversize:
             biggest = max(oversize, key=lambda p: p.size_bytes)
             messages.append(
-                f"{len(oversize)} of {len(parts)} file(s) exceed the limit; the largest is "
+                f"Over the limit: {len(oversize)} of {format_count(len(parts), 'file')}. The largest is "
                 f"{format_bytes(biggest.size_bytes)} ({biggest.page_label})."
             )
             return SplitStatus.OVERSIZE_PARTS, messages
 
+        subject = "The file is" if len(parts) == 1 else f"All {len(parts)} files are"
         messages.append(
-            f"All {len(parts)} file(s) are within the {format_bytes(self.options.limit_bytes)} limit "
-            "and every page is present in the original order."
+            f"{subject} within the {format_bytes(self.options.limit_bytes)} limit. "
+            "All pages are in their original order."
         )
         return SplitStatus.OK, messages

@@ -12,6 +12,8 @@ echo Building a SINGLE FILE executable ...
 echo (one file, but it unpacks itself into %%TEMP%% on every start, so start-up takes a few seconds)
 "%PY%" -m PyInstaller --noconfirm --clean --onefile --windowed --name SplitFlow_single ^
     --icon "%CD%\packaging\app.ico" ^
+    --version-file "%CD%\packaging\version_info.txt" ^
+    --collect-all pypdfium2_raw --collect-data pypdfium2 --copy-metadata pypdfium2 ^
     --paths "%CD%\src" ^
     --distpath "%CD%\dist_single" ^
     --workpath "%CD%\build\pyi_single" ^
