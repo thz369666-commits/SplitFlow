@@ -1,0 +1,10 @@
+# Runtime dependencies of the desktop application
+pypdf>=6.0,<8
+PySide6-Essentials>=6.5,<7
+matplotlib>=3.8,<4
+
+# Used by the experiment scripts (corpus generation and figures).
+# The application itself does not need them.
+reportlab>=4.0
+numpy>=1.26
+Pillow>=10.0
