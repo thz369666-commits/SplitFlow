@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60">
+  <rect width="200" height="60" rx="10" fill="#2159DF"/>
+  <path d="M30 17v17m-7-7 7 7 7-7M19 36v6h22v-6" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="white" font-family="Segoe UI, Microsoft YaHei, sans-serif">
+    <text x="60" y="26" font-size="17" font-weight="bold">下载安装版</text>
+    <text x="60" y="45" font-size="13">Installer  ·  EXE</text>
+  </g>
+</svg>

@@ -1,72 +1,66 @@
-# SplitFlow 2.0 · PDF 拆分工具
+<h1 align="center">SplitFlow</h1>
 
-**Windows 64 位便携版 · 自动拆分与自定义拆分**
+<p align="center">
+  <strong>按文件大小或页码拆分 PDF，文档始终留在你的电脑上。</strong><br>
+  Split PDFs offline by file size or page range on Windows.
+</p>
 
-**2.0 默认使用简体中文。** 右上角可切换到 English，下次启动会记住你的选择。拆分和对比运行期间，语言选择会暂时锁定。
+<p align="center">
+  <a href="https://github.com/thz369666-commits/SplitFlow/releases/download/v2.0.0/SplitFlow-Setup-2.0.0.exe"><img src="docs/setup.svg" width="200" alt="下载安装版 · Windows Installer (.exe)"></a>
+  <a href="https://github.com/thz369666-commits/SplitFlow/releases/download/v2.0.0/SplitFlow-win64.zip"><img src="docs/portable.svg" width="200" alt="下载便携版 · Portable ZIP"></a>
+</p>
 
-## 中文快速上手
+<p align="center">
+  Windows 64 位 · v2.0.0 · 无需安装 Python ·
+  <a href="#english">English</a> ·
+  <a href="https://github.com/thz369666-commits/SplitFlow/releases">所有版本 / Releases</a>
+</p>
 
-1. 完整解压下载的 ZIP，双击 `SplitFlow.exe`。请保留同目录的 `_internal` 文件夹。
-2. 点击 **选择 PDF 文件**。默认进入 **自动拆分**，可按大小或页数拆分。要自己指定每份的首尾页，请切换到 **自定义拆分**。
-3. 检查输出文件夹，点击 **拆分 PDF**。切换模式时会保留源文件、自动参数和自定义页码。
+![在自定义拆分中输入页码，预览对应页面和文件大小，再将 12 页报告导出为 3 份 PDF](docs/splitflow.gif)
 
-### 自定义拆分
+<p align="center"><em>自定义拆分演示 · 第 1–4 页、第 5–8 页、第 9–12 页各存为一份 PDF</em></p>
 
-右侧可连续滚动预览原文件，底部可翻页或跳到指定页。左侧每一行生成一份 PDF，输入首尾页时预览会跳到对应页面。首尾页均包含在内。
+## 第一次使用
 
-每份文件的大小显示在页数旁。调整页码后，程序在内存中生成这份 PDF 并更新大小。鼠标悬停可查看精确字节数。拆分完成后显示实际写入的大小。
+**安装版**下载后运行安装程序。**便携版**请完整解压 ZIP，保留同目录下的 `_internal` 文件夹，双击 `SplitFlow.exe`。
 
-例如打开 `讲义.pdf` 后，将第一份改为第 1 到 5 页，再点击 **增加拆分文件**，第二份会从第 6 页开始。可以把第二份改成第 3 到 8 页。这样会得到 `讲义-part01.pdf` 和 `讲义-part02.pdf`，两份中都包含第 3 到 5 页。进度和页面校验按实际输出的 11 页计算。没有选择的页不会导出。若上一份已到末页，新增行留空，等待填写。用 × 可移除多余的行。
+### 网站限制每个附件最多 2 MB？
 
-默认在输出位置新建独立文件夹。取消勾选后直接保存到所选位置。重名的文件和文件夹会自动追加 ` (2)`、` (3)` 等编号，已有内容不会被替换。完成后可点击 **打开输出文件夹** 查看结果。
+1. 点击 **选择 PDF 文件**，打开原文档。
+2. 在 **自动拆分** 中选择 **按大小拆分（逐页实测）**，把上限设为 **2 MB**。
+3. 确认输出文件夹，点击 **拆分 PDF**。完成后，在结果表里检查每份的实际大小和校验结果。
 
-### 自动拆分
+> 如果单独一页就超过上限，SplitFlow 会保留这一页并标记 **超限**。请先压缩该页或提高上限。进度达到 100% 只代表处理结束。
 
-顶部进度条显示已处理页数、总页数和百分比。写入结束后，程序会重新打开文件校验页面。进度达到 100% 表示任务结束，是否有文件超限请查看结果表。
+### 想按章节拆分，或让两份文件共用几页？
 
-| 拆分算法 | 适用情况 |
-| --- | --- |
-| 按大小拆分（逐页实测） | 每份有大小上限。逐页测量实际大小，优先保证文件达标。 |
-| 固定页数 | 需要每份页数一致。最后一份可能较少，文件大小不限。 |
-| 平均大小估算 | 根据平均每页大小估算每份页数，个别文件可能超限。 |
+切换到 **自定义拆分**。每行对应一份 PDF，起止页都包含在内。输入页码时，右侧会跳转到对应页面，左侧会显示该范围的文件大小。将鼠标悬停在大小上可查看精确字节数。
 
-如果网站要求每个附件不超过 2 MB，选择 **按大小拆分（逐页实测）**，把上限设为 **2 MB**，再点击 **拆分 PDF**。程序会按原顺序保留所有页面，并显示每个文件的实际大小。整个过程在本机完成，PDF 不会上传到服务器。
+例如，把第一份设为 **1–5**，点击 **增加拆分文件**，再把第二份设为 **3–8**。这样第 3–5 页会同时出现在两份文件里。未选中的页面不会导出，重复的页面会分别计入进度和校验。
 
-如果某一页单独保存后仍然超限，程序会保留该页并标记 **超限**。这时可以先压缩该页，或调高上限后重试。
+默认情况下，程序会新建文件夹，依次保存为 `讲义-part01.pdf`、`讲义-part02.pdf` 等。遇到重名文件或文件夹会自动追加编号。点击 **打开输出文件夹** 即可查看结果。
 
-在 **算法对比** 中设置统一的评估上限，点击 **开始对比**。图表和 CSV 的表头、状态等随界面语言切换。需要沿用原来的英文字段时，请先切换到 English 再导出。命令行参数与 1.0 相同。
+### 如何选择自动拆分方式？
+
+| 需求 | 选择 | 注意事项 |
+| --- | --- | --- |
+| 附件有大小上限 | 按大小拆分（逐页实测） | 按原顺序逐页测量，单页超限会单独标记 |
+| 每 10 页一份 | 固定页数 | 最后一份可能不足 10 页，文件大小不限 |
+| 按平均大小粗略分组 | 平均大小估算 | 根据平均每页大小推算页数，个别文件可能超限 |
+
+在 **算法对比** 中设置统一上限，点击 **开始对比**，即可导出 CSV 数据和 PNG 图表。导出内容跟随界面语言，需要英文字段时请先切换到 English。
 
 ## English
 
-SplitFlow 2.0 opens in Simplified Chinese by default. Select **English** in the upper-right corner to switch languages. Your choice is saved for the next launch.
+Download the [Windows installer](https://github.com/thz369666-commits/SplitFlow/releases/download/v2.0.0/SplitFlow-Setup-2.0.0.exe) or [portable ZIP](https://github.com/thz369666-commits/SplitFlow/releases/download/v2.0.0/SplitFlow-win64.zip). For the portable build, extract the entire archive and keep `_internal` beside `SplitFlow.exe`. Both builds include Python.
 
-Choose **Custom split** to preview the PDF and set one inclusive page range per output. Click **Add output file** to add ranges. You can repeat pages or leave pages out. Each range produces a file named `name-part01.pdf`, `name-part02.pdf` and so on. The progress bar and verification count repeated pages each time they appear. A separate folder is created by default. Collisions are resolved by numbering new files and folders.
+The app starts in Simplified Chinese. Select **English** in the upper-right corner. SplitFlow remembers your choice.
 
-Each custom range shows its output size next to the page count. Editing the range measures the PDF in memory. Hover over the size for the exact byte count. After splitting, the size reflects the saved file.
+**For a 2 MB attachment limit**, open the PDF, choose **Auto split → Split by size (measured)**, enter **2 MB** and click **Split PDF**. Check the results table for actual sizes and page verification. A single page over the limit is saved separately and flagged. Compress that page or raise the limit before retrying. SplitFlow uses 1 MB = 1,024 KB.
 
-The progress bar tracks processed pages and shows when verification starts. Check the results table for oversized files once the run finishes.
+**For specific chapters**, choose **Custom split** and enter one inclusive range per file. Click **Add output file** for each additional range. The preview follows your edits and the size updates before you save. Ranges can overlap or skip pages. SplitFlow numbers the output files and preserves existing files.
 
-SplitFlow splits a PDF into smaller files on Windows. It works offline and keeps pages in their original order. Use **Split by size (measured)** when an upload form limits the size of each attachment.
-
-## Windows 下载与运行 · Windows download
-
-1. Locate the **SplitFlow-win64.zip** portable build.
-2. Extract the entire ZIP. Keep the `_internal` folder beside `SplitFlow.exe`.
-3. Open **SplitFlow.exe**. The portable build includes Python and its dependencies.
-
-## Choose a split method
-
-| Method | Setting | How it works |
-| --- | --- | --- |
-| **Split by size (measured)** | Maximum file size | Measures each candidate PDF in memory and saves the last version that fits. |
-| **Fixed-page** | Pages per file | Starts a new file after the chosen number of pages. File sizes vary. |
-| **Average-size estimate** | Target file size | Estimates a page count using the original file's average bytes per page. Individual files may exceed the target. |
-
-For a 2 MB attachment limit, select **Split by size (measured)**, enter **2 MB**, choose an output folder and click **Split PDF**. The results show page ranges, actual sizes and the page integrity check. SplitFlow uses 1 MB = 1,024 KB.
-
-If a single page exceeds the limit, SplitFlow writes it separately and flags the run as unsuccessful. Increase the limit or reduce that page's size before retrying.
-
-The **Algorithm comparison** tab evaluates all three methods against one size limit. You can export results as CSV and charts as PNG.
+**For equal page counts**, use **Fixed-page**. The last file may be shorter. **Average-size estimate** uses the average bytes per page and may exceed your target. Use **Algorithm comparison** to compare all three methods under one limit and export CSV data or PNG charts.
 
 ## Run from source
 
